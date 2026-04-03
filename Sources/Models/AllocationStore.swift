@@ -29,7 +29,7 @@ final class AllocationStore {
     }
 
     var activeCount: Int {
-        liveAllocations.count { isListening($0) }
+        liveAllocations.filter { isListening($0) }.count
     }
 
     var totalCount: Int { liveAllocations.count }

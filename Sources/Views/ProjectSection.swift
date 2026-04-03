@@ -7,7 +7,7 @@ struct ProjectSection: View {
     var onError: ((String) -> Void)?
 
     private var activeCount: Int {
-        allocations.count { store.isListening($0) }
+        allocations.filter { store.isListening($0) }.count
     }
 
     var body: some View {
