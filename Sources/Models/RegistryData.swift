@@ -1,0 +1,56 @@
+import Foundation
+
+struct RegistryFile: Codable {
+    let version: Int
+    let allocations: [AllocationEntry]
+}
+
+struct AllocationEntry: Codable, Identifiable {
+    let project: String?
+    let worktree: String?
+    let worktreeName: String?
+    let branch: String?
+    let port: Int?
+    let ports: [Int]?
+    let database: String?
+    let databaseAdapter: String?
+    let redisDb: Int?
+    let redisPrefix: String?
+    let allocatedAt: String?
+
+    var id: String { worktree ?? UUID().uuidString }
+
+    var displayPorts: [Int] {
+        if let ports, !ports.isEmpty { return ports }
+        if let port { return [port] }
+        return []
+    }
+
+    var primaryPort: Int? { displayPorts.first }
+
+    /// Prefer branch, fall back to worktree_name.
+    var displayName: String {
+        if let branch, !branch.isEmpty { return branch }
+        return worktreeName ?? "unknown"
+    }
+
+    /// True when branch differs from worktree_name (worth showing both).
+    var hasDivergentName: Bool {
+        guard let branch, !branch.isEmpty,
+              let name = worktreeName, !name.isEmpty else { return false }
+        return branch != name
+    }
+
+    var portLabel: String {
+        displayPorts.map(String.init).joined(separator: ", ")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case project, worktree, branch, port, ports, database
+        case worktreeName = "worktree_name"
+        case databaseAdapter = "database_adapter"
+        case redisDb = "redis_db"
+        case redisPrefix = "redis_prefix"
+        case allocatedAt = "allocated_at"
+    }
+}
