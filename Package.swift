@@ -8,6 +8,11 @@ let package = Package(
         .executableTarget(
             name: "GitTreelineMenulet",
             path: "Sources"
+        ),
+        .testTarget(
+            name: "GitTreelineMenuletTests",
+            dependencies: ["GitTreelineMenulet"],
+            path: "Tests"
         )
     ]
 )

@@ -28,6 +28,11 @@ final class RegistryWatcher {
         return registry.allocations
     }
 
+    func forceRead() {
+        let entries = Self.load()
+        onChange?(entries)
+    }
+
     private func startWatching() {
         let path = Self.registryPath
         let dir = (path as NSString).deletingLastPathComponent

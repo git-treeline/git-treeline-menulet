@@ -3,37 +3,42 @@ import SwiftUI
 struct AllocationRow: View {
     let allocation: AllocationEntry
     let isListening: Bool
+    let serverState: SupervisorState
+    let routerURL: String?
+    let tunnelURL: String?
+    let bestURL: String?
     var onError: ((String) -> Void)?
-
-    @State private var isHovering = false
+    var onComplete: (() -> Void)?
 
     private var statusColor: Color {
         isListening ? .green : .orange
     }
 
+    private var isSupervised: Bool {
+        serverState == .running || serverState == .stopped
+    }
+
+    private var editorInfo: EditorInfo? { EditorConfig.shared.editor }
+
     var body: some View {
         HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(statusColor)
-                .frame(width: 3, height: 28)
+                .frame(width: 3, height: routerURL != nil ? 36 : 28)
                 .padding(.trailing, 8)
 
             nameColumn
             Spacer(minLength: 8)
             portBadge
-
-            if isHovering {
-                quickActions
-                    .transition(.opacity)
-            }
-
             overflowMenu
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(isHovering ? Color.primary.opacity(0.05) : .clear)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .onHover { hovering in withAnimation(.easeInOut(duration: 0.15)) { isHovering = hovering } }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard let worktree = allocation.worktree else { return }
+            EditorConfig.shared.open(path: worktree)
+        }
     }
 
     // MARK: - Name
@@ -51,6 +56,13 @@ struct AllocationRow: View {
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
+
+            if let url = routerURL {
+                Text(url)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.teal.opacity(0.8))
+                    .lineLimit(1)
+            }
         }
     }
 
@@ -66,38 +78,15 @@ struct AllocationRow: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 
-    // MARK: - Quick actions (hover)
-
-    private var quickActions: some View {
-        HStack(spacing: 2) {
-            if let worktree = allocation.worktree {
-                iconButton("curlybraces", help: "Open in Cursor") {
-                    openInApp("Cursor", path: worktree)
-                }
-                if allocation.primaryPort != nil {
-                    iconButton("globe", help: "Open in Browser") {
-                        if let p = allocation.primaryPort,
-                           let u = URL(string: "http://localhost:\(p)") {
-                            NSWorkspace.shared.open(u)
-                        }
-                    }
-                }
-                iconButton("doc.on.doc", help: "Copy Port") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(allocation.portLabel, forType: .string)
-                }
-            }
-        }
-        .padding(.leading, 4)
-    }
-
     // MARK: - Overflow
 
     private var overflowMenu: some View {
         Menu {
             if let worktree = allocation.worktree {
-                Button { openInApp("Cursor", path: worktree) } label: {
-                    Label("Open in Cursor", systemImage: "curlybraces")
+                if let info = editorInfo {
+                    Button { EditorConfig.shared.open(path: worktree) } label: {
+                        Label("Open in \(info.display)", systemImage: "curlybraces")
+                    }
                 }
                 Button { openInApp("Terminal", path: worktree) } label: {
                     Label("Open in Terminal", systemImage: "terminal")
@@ -110,16 +99,48 @@ struct AllocationRow: View {
 
                 Divider()
 
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(allocation.portLabel, forType: .string)
-                } label: {
-                    Label("Copy Port", systemImage: "doc.on.doc")
-                }
-
-                if let p = allocation.primaryPort, let u = URL(string: "http://localhost:\(p)") {
+                if let urlString = bestURL, let u = URL(string: urlString) {
                     Button { NSWorkspace.shared.open(u) } label: {
                         Label("Open in Browser", systemImage: "globe")
+                    }
+                }
+
+                if let url = bestURL {
+                    Button { copyToClipboard(url) } label: {
+                        Label("Copy URL", systemImage: "doc.on.doc")
+                    }
+                }
+
+                if let tunnel = tunnelURL {
+                    Button { copyToClipboard(tunnel) } label: {
+                        Label("Copy Tunnel URL", systemImage: "link")
+                    }
+                }
+
+                Button { copyToClipboard(allocation.portLabel) } label: {
+                    Label("Copy Port", systemImage: "number")
+                }
+
+                if isSupervised {
+                    Divider()
+
+                    if serverState == .running {
+                        Button {
+                            runAction { try SupervisorBridge.shared.stop(worktreePath: worktree); return "" }
+                        } label: {
+                            Label("Stop Server", systemImage: "stop.circle")
+                        }
+                        Button {
+                            runAction { try SupervisorBridge.shared.restart(worktreePath: worktree); return "" }
+                        } label: {
+                            Label("Restart Server", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    } else if serverState == .stopped {
+                        Button {
+                            runAction { try SupervisorBridge.shared.resume(worktreePath: worktree); return "" }
+                        } label: {
+                            Label("Resume Server", systemImage: "play.circle")
+                        }
                     }
                 }
 
@@ -144,29 +165,35 @@ struct AllocationRow: View {
                 .frame(width: 20, height: 20)
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .fixedSize()
     }
 
     // MARK: - Helpers
 
-    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .help(help)
+    private func copyToClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     private func runAction(_ action: @escaping () async throws -> String) {
         Task {
             do {
                 _ = try await action()
+                await MainActor.run { onComplete?() }
             } catch {
                 await MainActor.run { onError?(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func runAction(_ action: @escaping () throws -> String) {
+        Task.detached {
+            do {
+                _ = try action()
+                await MainActor.run { [onComplete] in onComplete?() }
+            } catch {
+                await MainActor.run { [onError] in onError?(error.localizedDescription) }
             }
         }
     }

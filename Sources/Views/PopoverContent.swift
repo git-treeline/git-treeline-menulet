@@ -29,8 +29,16 @@ struct PopoverContent: View {
 
             Spacer()
 
-            if store.totalCount > 0 {
-                HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                if store.routerRunning {
+                    statusPill(
+                        "Router",
+                        color: .teal,
+                        icon: store.routerHTTPS ? "lock.fill" : "network"
+                    )
+                }
+
+                if store.totalCount > 0 {
                     statusPill(
                         "\(store.activeCount)",
                         color: .green,
@@ -43,13 +51,13 @@ struct PopoverContent: View {
                             icon: "arrow.down"
                         )
                     }
-                    if store.staleCount > 0 {
-                        statusPill(
-                            "\(store.staleCount)",
-                            color: .red.opacity(0.7),
-                            icon: "exclamationmark.triangle"
-                        )
-                    }
+                }
+                if store.staleCount > 0 {
+                    statusPill(
+                        "\(store.staleCount)",
+                        color: .red.opacity(0.7),
+                        icon: "exclamationmark.triangle"
+                    )
                 }
             }
         }
@@ -99,7 +107,8 @@ struct PopoverContent: View {
                         project: project,
                         allocations: entries,
                         store: store,
-                        onError: { self.showError($0) }
+                        onError: { self.showError($0) },
+                        onComplete: { store.refreshAll() }
                     )
                 }
 
@@ -128,7 +137,11 @@ struct PopoverContent: View {
                 Spacer()
 
                 Button {
-                    runAction { try await CLIBridge.shared.pruneStale() }
+                    runAction {
+                        let result = try await CLIBridge.shared.pruneStale()
+                        store.refreshAll()
+                        return result
+                    }
                 } label: {
                     Text("Prune")
                         .font(.caption2)
@@ -183,7 +196,11 @@ struct PopoverContent: View {
 
             HStack(spacing: 4) {
                 Button {
-                    runAction { try await CLIBridge.shared.pruneStale() }
+                    runAction {
+                        let result = try await CLIBridge.shared.pruneStale()
+                        store.refreshAll()
+                        return result
+                    }
                 } label: {
                     Image(systemName: "leaf.arrow.triangle.circlepath")
                         .font(.caption)
@@ -192,13 +209,13 @@ struct PopoverContent: View {
                 .help("Prune stale worktrees")
 
                 Button {
-                    store.refreshPorts()
+                    store.refreshAll()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
-                .help("Refresh port status")
+                .help("Refresh all")
 
                 Spacer()
 
