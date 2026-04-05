@@ -6,13 +6,12 @@ let img = NSImage(size: NSSize(width: size, height: size))
 
 img.lockFocus()
 
-// macOS icon: full bleed with rounded corners (system applies squircle mask)
 let bounds = NSRect(x: 0, y: 0, width: size, height: size)
 let radius = size * 0.22
 let shape = NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
 shape.addClip()
 
-// Dark background matching website: #0d1117
+// Dark background: #0d1117
 NSColor(red: 0x0d / 255.0, green: 0x11 / 255.0, blue: 0x17 / 255.0, alpha: 1).setFill()
 NSBezierPath.fill(bounds)
 
@@ -23,21 +22,28 @@ let grad = NSGradient(colors: [
 ])!
 grad.draw(in: bounds, angle: -45)
 
-// "gt" text in green #22c55e, bold monospace, centered
+// Branch symbol, tinted green
 let green = NSColor(red: 0x22 / 255.0, green: 0xc5 / 255.0, blue: 0x5e / 255.0, alpha: 1)
-let fontSize: CGFloat = size * 0.42
-let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .bold)
-let attrs: [NSAttributedString.Key: Any] = [
-    .font: font,
-    .foregroundColor: green,
-]
-let text = "gt" as NSString
-let textSize = text.size(withAttributes: attrs)
-let textOrigin = NSPoint(
-    x: (size - textSize.width) / 2,
-    y: (size - textSize.height) / 2
-)
-text.draw(at: textOrigin, withAttributes: attrs)
+if let symbol = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: nil) {
+    let config = NSImage.SymbolConfiguration(pointSize: size * 0.48, weight: .medium)
+        .applying(NSImage.SymbolConfiguration(hierarchicalColor: green))
+    let configured = symbol.withSymbolConfiguration(config)!
+    let symSize = configured.size
+
+    // Draw the symbol tinted green via compositing
+    let tinted = NSImage(size: symSize)
+    tinted.lockFocus()
+    configured.draw(in: NSRect(origin: .zero, size: symSize))
+    green.setFill()
+    NSRect(origin: .zero, size: symSize).fill(using: .sourceAtop)
+    tinted.unlockFocus()
+
+    let origin = NSPoint(
+        x: (size - symSize.width) / 2,
+        y: (size - symSize.height) / 2
+    )
+    tinted.draw(in: NSRect(origin: origin, size: symSize))
+}
 
 img.unlockFocus()
 
