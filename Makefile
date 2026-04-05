@@ -22,6 +22,8 @@ bundle: build
 	cp $(BUILD_DIR)/$(BINARY) $(APP_BUNDLE)/Contents/MacOS/
 	cp Resources/Info.plist $(APP_BUNDLE)/Contents/
 	cp Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/
+	cp Resources/MenuBarIcon.png $(APP_BUNDLE)/Contents/Resources/
+	cp Resources/MenuBarIcon@2x.png $(APP_BUNDLE)/Contents/Resources/
 	@if [ "$(VERSION)" != "dev" ]; then \
 		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" $(APP_BUNDLE)/Contents/Info.plist; \
 	fi

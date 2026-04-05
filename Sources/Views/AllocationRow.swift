@@ -7,8 +7,13 @@ struct AllocationRow: View {
     let routerURL: String?
     let tunnelURL: String?
     let bestURL: String?
+    var isSelected: Bool = false
     var onError: ((String) -> Void)?
     var onComplete: (() -> Void)?
+
+    @State private var isHovered = false
+    @State private var wasListening = false
+    @State private var pulsePort = false
 
     private var statusColor: Color {
         isListening ? .green : .orange
@@ -24,20 +29,48 @@ struct AllocationRow: View {
         HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(statusColor)
-                .frame(width: 3, height: routerURL != nil ? 36 : 28)
-                .padding(.trailing, 8)
+                .frame(width: 3)
+
+            Spacer().frame(width: 8)
 
             nameColumn
+
             Spacer(minLength: 8)
+
             portBadge
+
             overflowMenu
         }
+        .frame(minHeight: 36)
         .padding(.horizontal, 10)
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(isSelected ? Color.accentColor.opacity(0.10) : (isHovered ? Color.primary.opacity(0.04) : Color.clear))
+        )
         .contentShape(Rectangle())
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.12)) { isHovered = hovering }
+        }
         .onTapGesture {
-            guard let worktree = allocation.worktree else { return }
-            EditorConfig.shared.open(path: worktree)
+            let flags = NSEvent.modifierFlags
+            if flags.contains(.command), let url = bestURL, let u = URL(string: url) {
+                NSWorkspace.shared.open(u)
+            } else if flags.contains(.option), let url = bestURL {
+                copyToClipboard(url)
+                onComplete?()
+            } else if let worktree = allocation.worktree {
+                EditorConfig.shared.open(path: worktree)
+            }
+        }
+        .help(editorInfo != nil ? "Click: open in \(editorInfo!.display) · ⌘Click: browser · ⌥Click: copy URL" : "⌘Click: open in browser · ⌥Click: copy URL")
+        .onChange(of: isListening) { oldValue, newValue in
+            if !oldValue && newValue {
+                withAnimation(.easeOut(duration: 0.3)) { pulsePort = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    withAnimation(.easeIn(duration: 0.2)) { pulsePort = false }
+                }
+            }
         }
     }
 
@@ -45,10 +78,20 @@ struct AllocationRow: View {
 
     private var nameColumn: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(allocation.displayName)
-                .font(.body)
-                .fontWeight(.medium)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(allocation.displayName)
+                    .font(.body)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+
+                if isHovered, let info = editorInfo {
+                    Image(systemName: "curlybraces")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.tertiary)
+                        .transition(.opacity)
+                        .help("Open in \(info.display)")
+                }
+            }
 
             if allocation.hasDivergentName {
                 Text(allocation.worktreeName ?? "")
@@ -76,6 +119,8 @@ struct AllocationRow: View {
             .padding(.vertical, 2)
             .background(statusColor.opacity(0.1))
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .scaleEffect(pulsePort ? 1.12 : 1.0)
+            .opacity(pulsePort ? 0.7 : 1.0)
     }
 
     // MARK: - Overflow
@@ -105,20 +150,49 @@ struct AllocationRow: View {
                     }
                 }
 
-                if let url = bestURL {
-                    Button { copyToClipboard(url) } label: {
-                        Label("Copy URL", systemImage: "doc.on.doc")
+                Menu {
+                    if let url = bestURL {
+                        Button { copyToClipboard(url) } label: {
+                            Label("URL", systemImage: "link")
+                        }
                     }
+                    if let tunnel = tunnelURL {
+                        Button { copyToClipboard(tunnel) } label: {
+                            Label("Tunnel URL", systemImage: "globe")
+                        }
+                    }
+                    Button { copyToClipboard(allocation.portLabel) } label: {
+                        Label("Port", systemImage: "number")
+                    }
+                    if let db = allocation.database, !db.isEmpty {
+                        Button { copyToClipboard(db) } label: {
+                            Label("Database", systemImage: "cylinder")
+                        }
+                    }
+                    if let prefix = allocation.redisPrefix, !prefix.isEmpty {
+                        Button { copyToClipboard(prefix) } label: {
+                            Label("Redis Prefix", systemImage: "key")
+                        }
+                    } else if let redisDb = allocation.redisDb {
+                        Button { copyToClipboard(String(redisDb)) } label: {
+                            Label("Redis DB \(redisDb)", systemImage: "key")
+                        }
+                    }
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
                 }
 
-                if let tunnel = tunnelURL {
-                    Button { copyToClipboard(tunnel) } label: {
-                        Label("Copy Tunnel URL", systemImage: "link")
-                    }
-                }
+                if allocation.hasDbInfo {
+                    Divider()
 
-                Button { copyToClipboard(allocation.portLabel) } label: {
-                    Label("Copy Port", systemImage: "number")
+                    if let db = allocation.database, !db.isEmpty {
+                        Label(db, systemImage: "cylinder")
+                    }
+                    if let prefix = allocation.redisPrefix, !prefix.isEmpty {
+                        Label("redis: \(prefix)", systemImage: "key")
+                    } else if let redisDb = allocation.redisDb {
+                        Label("redis db \(redisDb)", systemImage: "key")
+                    }
                 }
 
                 if isSupervised {

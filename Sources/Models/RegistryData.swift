@@ -45,6 +45,12 @@ struct AllocationEntry: Codable, Identifiable {
         displayPorts.map(String.init).joined(separator: ", ")
     }
 
+    var hasDbInfo: Bool {
+        (database != nil && !(database?.isEmpty ?? true))
+            || redisDb != nil
+            || (redisPrefix != nil && !(redisPrefix?.isEmpty ?? true))
+    }
+
     enum CodingKeys: String, CodingKey {
         case project, worktree, branch, port, ports, database
         case worktreeName = "worktree_name"

@@ -4,21 +4,25 @@ struct ProjectSection: View {
     let project: String
     let allocations: [AllocationEntry]
     let store: AllocationStore
+    var selectedIndex: Int?
+    var sectionOffset: Int = 0
     var onError: ((String) -> Void)?
     var onComplete: (() -> Void)?
 
     @State private var isExpanded: Bool
 
-    init(project: String, allocations: [AllocationEntry], store: AllocationStore, onError: ((String) -> Void)? = nil, onComplete: (() -> Void)? = nil) {
+    init(project: String, allocations: [AllocationEntry], store: AllocationStore, selectedIndex: Int? = nil, sectionOffset: Int = 0, onError: ((String) -> Void)? = nil, onComplete: (() -> Void)? = nil) {
         self.project = project
         self.allocations = allocations
         self.store = store
+        self.selectedIndex = selectedIndex
+        self.sectionOffset = sectionOffset
         self.onError = onError
         self.onComplete = onComplete
         _isExpanded = State(initialValue: !Self.isCollapsed(project))
     }
 
-    private var activeCount: Int {
+    private var listeningCount: Int {
         allocations.filter { store.isListening($0) }.count
     }
 
@@ -43,20 +47,25 @@ struct ProjectSection: View {
                     .background(.quaternary.opacity(0.5))
                     .clipShape(Capsule())
 
+                if !isExpanded {
+                    healthDots
+                }
+
                 Spacer()
 
                 if allocations.count > 1 {
                     projectMenu
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 14)
             .padding(.top, 10)
             .padding(.bottom, 4)
             .contentShape(Rectangle())
             .onTapGesture { toggle() }
 
             if isExpanded {
-                ForEach(allocations) { alloc in
+                ForEach(Array(allocations.enumerated()), id: \.element.id) { localIdx, alloc in
+                    let globalIdx = sectionOffset + localIdx
                     AllocationRow(
                         allocation: alloc,
                         isListening: store.isListening(alloc),
@@ -64,6 +73,7 @@ struct ProjectSection: View {
                         routerURL: store.routerURL(for: alloc),
                         tunnelURL: store.tunnelURL(for: alloc),
                         bestURL: store.bestURL(for: alloc),
+                        isSelected: selectedIndex == globalIdx,
                         onError: onError,
                         onComplete: onComplete
                     )
@@ -73,8 +83,22 @@ struct ProjectSection: View {
         .animation(.easeInOut(duration: 0.15), value: isExpanded)
     }
 
+    /// Small colored dots summarizing allocation health when collapsed.
+    private var healthDots: some View {
+        HStack(spacing: 3) {
+            ForEach(allocations) { alloc in
+                Circle()
+                    .fill(store.isListening(alloc) ? Color.green : Color.orange)
+                    .frame(width: 5, height: 5)
+            }
+        }
+        .transition(.opacity)
+    }
+
     private func toggle() {
-        isExpanded.toggle()
+        withAnimation(.easeInOut(duration: 0.15)) {
+            isExpanded.toggle()
+        }
         Self.setCollapsed(project, !isExpanded)
     }
 
@@ -127,7 +151,7 @@ struct ProjectSection: View {
                 Label("Release All + Drop DBs", systemImage: "trash.slash")
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

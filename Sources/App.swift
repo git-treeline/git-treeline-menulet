@@ -7,7 +7,6 @@ struct GitTreelineMenulet: App {
     var body: some Scene {
         MenuBarExtra {
             PopoverContent(store: store)
-                .frame(width: 320)
         } label: {
             MenuBarLabel(store: store)
         }
@@ -18,14 +17,22 @@ struct GitTreelineMenulet: App {
 struct MenuBarLabel: View {
     let store: AllocationStore
 
-    var body: some View {
-        let up = store.activeCount
-        let total = store.totalCount
+    private var dotColor: Color? {
+        if store.staleCount > 0 { return .red }
+        if store.totalCount == 0 { return nil }
+        if store.activeCount == store.totalCount { return .green }
+        return .orange
+    }
 
-        if total == 0 {
-            Label("gtl", systemImage: "arrow.triangle.branch")
-        } else {
-            Label("\(up)/\(total)", systemImage: "arrow.triangle.branch")
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Image(systemName: "arrow.triangle.branch")
+            if let color = dotColor {
+                Circle()
+                    .fill(color)
+                    .frame(width: 5, height: 5)
+                    .offset(x: 1, y: 1)
+            }
         }
     }
 }
