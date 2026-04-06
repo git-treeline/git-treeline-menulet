@@ -21,7 +21,7 @@ xattr -d com.apple.quarantine ~/Applications/GitTreelineMenulet.app
 ## Requirements
 
 - macOS 14 (Sonoma) or later
-- [git-treeline](https://github.com/git-treeline/git-treeline) CLI (`brew install git-treeline/tap/git-treeline`)
+- [git-treeline](https://github.com/git-treeline/git-treeline) CLI (`brew install git-treeline`)
 
 ## What it shows
 

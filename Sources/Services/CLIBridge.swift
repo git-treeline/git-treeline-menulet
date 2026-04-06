@@ -7,7 +7,7 @@ enum CLIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notFound:
-            "gtl not found in PATH. Install: brew install git-treeline/tap/git-treeline"
+            "gtl not found in PATH. Install: brew install git-treeline"
         case .failed(let msg):
             msg
         }
