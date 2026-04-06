@@ -28,7 +28,7 @@ struct PopoverContent: View {
             Divider()
             footer
         }
-        .frame(width: 360)
+        .frame(width: 400)
         .onKeyPress(.downArrow) { moveSelection(by: 1); return .handled }
         .onKeyPress(.upArrow) { moveSelection(by: -1); return .handled }
         .onKeyPress(.return) {
@@ -172,7 +172,7 @@ struct PopoverContent: View {
                     if index > 0 {
                         Divider()
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 2)
+                            .padding(.vertical, 4)
                     }
                     ProjectSection(
                         project: group.0,
@@ -318,7 +318,7 @@ struct PopoverContent: View {
                             .font(.caption2)
                             .fontWeight(.medium)
                     }
-                    .foregroundStyle(Color(red: 0x22 / 255.0, green: 0xc5 / 255.0, blue: 0x5e / 255.0))
+                    .foregroundStyle(.green)
                 }
                 .buttonStyle(.borderless)
             }

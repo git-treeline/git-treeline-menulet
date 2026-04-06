@@ -35,11 +35,12 @@ struct AllocationEntry: Codable, Identifiable, Equatable {
         return worktreeName ?? "unknown"
     }
 
-    /// True when branch differs from worktree_name (worth showing both).
+    /// True when worktree_name adds information beyond branch and project.
     var hasDivergentName: Bool {
-        guard let branch, !branch.isEmpty,
-              let name = worktreeName, !name.isEmpty else { return false }
-        return branch != name
+        guard let name = worktreeName, !name.isEmpty else { return false }
+        if name == (project ?? "") { return false }
+        if let branch, !branch.isEmpty, name == branch { return false }
+        return true
     }
 
     var portLabel: String {

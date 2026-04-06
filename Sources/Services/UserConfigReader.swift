@@ -6,6 +6,7 @@ final class UserConfigReader {
     static let shared = UserConfigReader()
 
     private(set) var routerPort: Int = 3001
+    private(set) var routerDomain: String = "localhost"
     private(set) var tunnelDomain: String?
     private(set) var editorName: String?
 
@@ -25,11 +26,20 @@ final class UserConfigReader {
             return
         }
 
-        if let router = json["router"] as? [String: Any],
-           let port = router["port"] as? Double {
-            routerPort = Int(port)
+        if let router = json["router"] as? [String: Any] {
+            if let port = router["port"] as? Double {
+                routerPort = Int(port)
+            } else {
+                routerPort = 3001
+            }
+            if let domain = router["domain"] as? String, !domain.isEmpty {
+                routerDomain = domain
+            } else {
+                routerDomain = "localhost"
+            }
         } else {
             routerPort = 3001
+            routerDomain = "localhost"
         }
 
         if let tunnel = json["tunnel"] as? [String: Any],

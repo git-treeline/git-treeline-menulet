@@ -17,7 +17,7 @@ struct LinkEdge: Identifiable {
 
 enum LinkColor {
     private static let palette: [Color] = [
-        .purple, .indigo, .pink, .cyan, .mint, .brown, .teal, .blue,
+        .purple, .indigo, .pink, .teal, .blue, .orange, .red, .green,
     ]
 
     static func forPair(_ a: String, _ b: String) -> Color {
@@ -69,6 +69,9 @@ final class AllocationStore {
     var staleCount: Int { staleAllocations.count }
 
     init() {
+        routerRunning = RouterStatus.shared.isRunning
+        routerHTTPS = RouterStatus.shared.isHTTPS
+
         watcher.onChange = { [weak self] entries in
             let stale = Self.detectStale(entries)
             DispatchQueue.main.async {
@@ -190,7 +193,8 @@ final class AllocationStore {
               let key = RouteKey.make(project: allocation.project ?? "", branch: allocation.branch) else {
             return nil
         }
-        return "\(routerScheme)://\(key).localhost"
+        let domain = UserConfigReader.shared.routerDomain
+        return "\(routerScheme)://\(key).\(domain)"
     }
 
     func tunnelURL(for allocation: AllocationEntry) -> String? {

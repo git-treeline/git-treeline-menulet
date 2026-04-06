@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Derives a DNS-safe subdomain key from project + branch.
@@ -7,7 +8,7 @@ enum RouteKey {
         let p = sanitize(project.lowercased().replacingOccurrences(of: "_", with: "-"))
         guard !p.isEmpty else { return nil }
 
-        guard let branch, !branch.isEmpty else { return p }
+        guard let branch, !branch.isEmpty else { return truncateDNSLabel(p) }
 
         var b = branch.lowercased()
         b = b.replacingOccurrences(
@@ -21,8 +22,19 @@ enum RouteKey {
         b = b.replacingOccurrences(of: #"-{2,}"#, with: "-", options: .regularExpression)
         b = b.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
 
-        if b.isEmpty { return p }
-        return "\(p)-\(b)"
+        if b.isEmpty { return truncateDNSLabel(p) }
+        return truncateDNSLabel("\(p)-\(b)")
+    }
+
+    private static let maxDNSLabel = 63
+
+    private static func truncateDNSLabel(_ label: String) -> String {
+        guard label.count > maxDNSLabel else { return label }
+        let hash = SHA256.hash(data: Data(label.utf8))
+        let suffix = Array(hash).prefix(3).map { String(format: "%02x", $0) }.joined()
+        var prefix = String(label.prefix(maxDNSLabel - 7))
+        while prefix.hasSuffix("-") { prefix.removeLast() }
+        return "\(prefix)-\(suffix)"
     }
 
     private static func sanitize(_ s: String) -> String {

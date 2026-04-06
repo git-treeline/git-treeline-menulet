@@ -42,9 +42,9 @@ struct AllocationRow: View {
 
             overflowMenu
         }
-        .frame(minHeight: 36)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 2)
+        .frame(minHeight: 40)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 3)
         .background(
             RoundedRectangle(cornerRadius: 6)
                 .fill(isSelected ? Color.accentColor.opacity(0.10) : (isHovered ? Color.primary.opacity(0.04) : Color.clear))
@@ -78,7 +78,7 @@ struct AllocationRow: View {
     // MARK: - Name
 
     private var nameColumn: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Text(allocation.displayName)
                     .font(.body)
@@ -96,15 +96,15 @@ struct AllocationRow: View {
 
             if allocation.hasDivergentName {
                 Text(allocation.worktreeName ?? "")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
             if let url = routerURL {
                 Text(url)
-                    .font(.system(.caption2, design: .monospaced))
-                    .foregroundStyle(.teal.opacity(0.8))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
@@ -120,7 +120,7 @@ struct AllocationRow: View {
                         .foregroundStyle(edge.color)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(edge.color.opacity(0.10))
+                        .background(edge.color.opacity(0.12))
                         .clipShape(Capsule())
                     }
                 }
