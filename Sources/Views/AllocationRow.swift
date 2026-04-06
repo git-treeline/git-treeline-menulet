@@ -7,6 +7,7 @@ struct AllocationRow: View {
     let routerURL: String?
     let tunnelURL: String?
     let bestURL: String?
+    var linkEdges: [LinkEdge] = []
     var isSelected: Bool = false
     var onError: ((String) -> Void)?
     var onComplete: (() -> Void)?
@@ -106,6 +107,24 @@ struct AllocationRow: View {
                     .foregroundStyle(.teal.opacity(0.8))
                     .lineLimit(1)
             }
+
+            if !linkEdges.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(linkEdges) { edge in
+                        HStack(spacing: 2) {
+                            Text(edge.arrow)
+                                .font(.system(size: 8, weight: .bold))
+                            Text(edge.label)
+                                .font(.system(.caption2, design: .rounded, weight: .medium))
+                        }
+                        .foregroundStyle(edge.color)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(edge.color.opacity(0.10))
+                        .clipShape(Capsule())
+                    }
+                }
+            }
         }
     }
 
@@ -182,7 +201,7 @@ struct AllocationRow: View {
                     Label("Copy", systemImage: "doc.on.doc")
                 }
 
-                if allocation.hasDbInfo {
+                if allocation.hasDbInfo || allocation.hasLinks {
                     Divider()
 
                     if let db = allocation.database, !db.isEmpty {
@@ -192,6 +211,11 @@ struct AllocationRow: View {
                         Label("redis: \(prefix)", systemImage: "key")
                     } else if let redisDb = allocation.redisDb {
                         Label("redis db \(redisDb)", systemImage: "key")
+                    }
+                    if let links = allocation.links {
+                        ForEach(links.sorted(by: { $0.key < $1.key }), id: \.key) { project, branch in
+                            Label("\(project) → \(branch)", systemImage: "arrow.triangle.branch")
+                        }
                     }
                 }
 

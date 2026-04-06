@@ -73,6 +73,7 @@ struct ProjectSection: View {
                         routerURL: store.routerURL(for: alloc),
                         tunnelURL: store.tunnelURL(for: alloc),
                         bestURL: store.bestURL(for: alloc),
+                        linkEdges: store.linkEdges(for: alloc),
                         isSelected: selectedIndex == globalIdx,
                         onError: onError,
                         onComplete: onComplete

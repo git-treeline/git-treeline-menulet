@@ -8,6 +8,7 @@ final class RegistryWatcher {
     private var fileSource: DispatchSourceFileSystemObject?
     private var dirSource: DispatchSourceFileSystemObject?
     private var pollTimer: Timer?
+    private var lastData: Data?
 
     static var registryPath: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -42,9 +43,12 @@ final class RegistryWatcher {
         watchDirectory()
 
         // Polling fallback — catches anything the FS events miss (e.g., atomic
-        // renames that replace the file inode, NFS, etc.). Cheap since it just
-        // stats + reads a small JSON file.
+        // renames that replace the file inode, NFS, etc.). Only fires onChange
+        // when the file content actually changed to avoid unnecessary re-renders.
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            let data = FileManager.default.contents(atPath: Self.registryPath)
+            guard data != self?.lastData else { return }
+            self?.lastData = data
             let entries = Self.load()
             self?.onChange?(entries)
         }

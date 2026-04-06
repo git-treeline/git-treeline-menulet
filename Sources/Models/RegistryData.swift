@@ -5,7 +5,7 @@ struct RegistryFile: Codable {
     let allocations: [AllocationEntry]
 }
 
-struct AllocationEntry: Codable, Identifiable {
+struct AllocationEntry: Codable, Identifiable, Equatable {
     let project: String?
     let worktree: String?
     let worktreeName: String?
@@ -17,6 +17,7 @@ struct AllocationEntry: Codable, Identifiable {
     let redisDb: Int?
     let redisPrefix: String?
     let allocatedAt: String?
+    let links: [String: String]?
 
     var id: String { worktree ?? UUID().uuidString }
 
@@ -51,8 +52,13 @@ struct AllocationEntry: Codable, Identifiable {
             || (redisPrefix != nil && !(redisPrefix?.isEmpty ?? true))
     }
 
+    var hasLinks: Bool {
+        guard let links else { return false }
+        return !links.isEmpty
+    }
+
     enum CodingKeys: String, CodingKey {
-        case project, worktree, branch, port, ports, database
+        case project, worktree, branch, port, ports, database, links
         case worktreeName = "worktree_name"
         case databaseAdapter = "database_adapter"
         case redisDb = "redis_db"

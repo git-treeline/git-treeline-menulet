@@ -1,6 +1,32 @@
 import Foundation
 import SwiftUI
 
+// MARK: - Link Graph
+
+struct LinkEdge: Identifiable {
+    enum Direction { case outgoing, incoming }
+
+    let label: String
+    let direction: Direction
+    let color: Color
+
+    var id: String { "\(direction == .outgoing ? ">" : "<")\(label)" }
+
+    var arrow: String { direction == .outgoing ? "→" : "←" }
+}
+
+enum LinkColor {
+    private static let palette: [Color] = [
+        .purple, .indigo, .pink, .cyan, .mint, .brown, .teal, .blue,
+    ]
+
+    static func forPair(_ a: String, _ b: String) -> Color {
+        let key = [a, b].sorted().joined(separator: "\0")
+        let hash = key.utf8.reduce(0) { ($0 &* 31) &+ UInt($1) }
+        return palette[Int(hash % UInt(palette.count))]
+    }
+}
+
 @Observable
 final class AllocationStore {
     private(set) var allocations: [AllocationEntry] = []
@@ -87,6 +113,34 @@ final class AllocationStore {
         return supervisorStates[path] ?? .absent
     }
 
+    /// Compute link edges for a given allocation by scanning outgoing links
+    /// and finding incoming links from other allocations.
+    func linkEdges(for allocation: AllocationEntry) -> [LinkEdge] {
+        let myProject = allocation.project ?? ""
+        var edges: [LinkEdge] = []
+
+        // Outgoing: this allocation's links field
+        if let links = allocation.links {
+            for (targetProject, targetBranch) in links.sorted(by: { $0.key < $1.key }) {
+                let color = LinkColor.forPair(myProject, targetProject)
+                edges.append(LinkEdge(label: "\(targetProject)/\(targetBranch)", direction: .outgoing, color: color))
+            }
+        }
+
+        // Incoming: other allocations that link TO this allocation's project+branch
+        let myBranch = allocation.branch ?? ""
+        for other in liveAllocations where other.id != allocation.id {
+            guard let otherLinks = other.links, let linkedBranch = otherLinks[myProject] else { continue }
+            if linkedBranch == myBranch {
+                let otherProject = other.project ?? ""
+                let color = LinkColor.forPair(otherProject, myProject)
+                edges.append(LinkEdge(label: otherProject, direction: .incoming, color: color))
+            }
+        }
+
+        return edges
+    }
+
     func refreshAll() {
         watcher.forceRead()
         refreshPorts()
@@ -156,10 +210,16 @@ final class AllocationStore {
     }
 
     private func refreshServices() {
-        UserConfigReader.shared.reload()
-        RouterStatus.shared.refresh()
-        routerRunning = RouterStatus.shared.isRunning
-        routerHTTPS = RouterStatus.shared.isHTTPS
+        Task.detached {
+            UserConfigReader.shared.reload()
+            RouterStatus.shared.refresh()
+            let running = RouterStatus.shared.isRunning
+            let https = RouterStatus.shared.isHTTPS
+            await MainActor.run { [weak self] in
+                self?.routerRunning = running
+                self?.routerHTTPS = https
+            }
+        }
     }
 
     private static func detectStale(_ entries: [AllocationEntry]) -> Set<String> {
