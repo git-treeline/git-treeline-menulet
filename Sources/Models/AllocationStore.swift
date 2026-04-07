@@ -189,11 +189,13 @@ final class AllocationStore {
     var tunnelDomain: String? { UserConfigReader.shared.tunnelDomain }
 
     func routerURL(for allocation: AllocationEntry) -> String? {
-        guard routerRunning,
+        let domain = UserConfigReader.shared.routerDomain
+        // Never construct subdomain URLs for localhost — browsers break them
+        guard domain != "localhost",
+              routerRunning,
               let key = RouteKey.make(project: allocation.project ?? "", branch: allocation.branch) else {
             return nil
         }
-        let domain = UserConfigReader.shared.routerDomain
         return "\(routerScheme)://\(key).\(domain)"
     }
 
